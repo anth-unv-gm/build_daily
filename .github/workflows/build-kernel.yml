@@ -1,0 +1,51 @@
+name: Build Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install cpio flex bc ccache -y
+
+      - name: Download & Setup Clang
+        run: |
+          mkdir clang
+          wget https://github.com/anth-unv-gm/clang/releases/download/18/Sparxiers-clang-18.tar.xz
+          tar -xf Sparxiers-clang-18.tar.xz -C clang
+
+      - name: Clone Kernel
+        run: |
+          git clone --depth=1 https://github.com/anth-unv-gm/android_kernel_xiaomi_stone kernel
+
+      - name: Run Build Script
+        run: |
+          cd kernel
+          chmod +x build.sh
+          bash build.sh
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Kernel Build Run ${{ github.run_number }}
+          files: kernel/files/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload to Telegram
+        uses: appleboy/telegram-action@master
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          document: kernel/files/*
+
+      - name: Cleanup
+        if: always()
+        run: |
+          rm -rf kernel clang Sparxiers-clang-18.tar.xz
